@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+{% load static %}
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>FinanceOS</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #1a1a24;
+    --border: rgba(255,255,255,0.07);
+    --accent: #7c6aff;
+    --accent2: #00e5b0;
+    --danger: #ff4f6a;
+    --income: #00e5b0;
+    --expense: #ff4f6a;
+    --text: #f0f0f8;
+    --muted: #6b6b88;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--text); font-family:'DM Sans',sans-serif; min-height:100vh; overflow-x:hidden; }
+
+  /* ── AUTH ── */
+  #auth-screen { min-height:100vh; display:flex; align-items:center; justify-content:center; position:relative; overflow:hidden; }
+  .auth-bg { position:absolute; inset:0; background: radial-gradient(ellipse 80% 60% at 20% 50%, rgba(124,106,255,0.12) 0%, transparent 70%), radial-gradient(ellipse 60% 80% at 80% 30%, rgba(0,229,176,0.07) 0%, transparent 70%); }
+  .auth-grid { position:absolute; inset:0; background-image: linear-gradient(rgba(255,255,255,0.02) 1px,transparent 1px), linear-gradient(90deg,rgba(255,255,255,0.02) 1px,transparent 1px); background-size:60px 60px; }
+  .auth-card { position:relative; width:420px; background:var(--surface); border:1px solid var(--border); border-radius:20px; padding:48px; animation:slideUp 0.5s cubic-bezier(0.16,1,0.3,1); }
+  @keyframes slideUp { from{opacity:0;transform:translateY(30px)} to{opacity:1;transform:translateY(0)} }
+  .auth-logo { font-family:'Syne',sans-serif; font-weight:800; font-size:28px; margin-bottom:8px; background:linear-gradient(135deg,var(--accent),var(--accent2)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+  .auth-subtitle { color:var(--muted); font-size:14px; margin-bottom:36px; }
+
+  /* ── FORM ── */
+  .form-group { margin-bottom:20px; }
+  .form-group label { display:block; font-size:11px; font-family:'DM Mono',monospace; color:var(--muted); text-transform:uppercase; letter-spacing:0.1em; margin-bottom:8px; }
+  .form-group input, .form-group select, .form-group textarea { width:100%; background:var(--surface2); border:1px solid var(--border); border-radius:10px; padding:12px 16px; color:var(--text); font-family:'DM Sans',sans-serif; font-size:14px; outline:none; transition:border-color 0.2s; }
+  .form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color:var(--accent); }
+  .form-group select option { background:var(--surface2); }
+
+  /* ── BUTTONS ── */
+  .btn { padding:12px 20px; border:none; border-radius:10px; font-family:'Syne',sans-serif; font-weight:600; font-size:14px; cursor:pointer; transition:all 0.2s; }
+  .btn-full { width:100%; }
+  .btn-primary { background:linear-gradient(135deg,var(--accent),#5b4de0); color:white; }
+  .btn-primary:hover { transform:translateY(-1px); box-shadow:0 8px 30px rgba(124,106,255,0.3); }
+  .btn-sm { padding:7px 14px; font-size:12px; border-radius:8px; }
+  .btn-danger { background:var(--danger); color:white; }
+  .btn-success { background:var(--accent2); color:#0a0a0f; }
+  .btn-ghost { background:transparent; border:1px solid var(--border); color:var(--text); }
+  .btn-ghost:hover { border-color:var(--accent); color:var(--accent); }
+  .error-msg { background:rgba(255,79,106,0.1); border:1px solid rgba(255,79,106,0.3); color:var(--danger); padding:10px 14px; border-radius:8px; font-size:13px; margin-bottom:16px; display:none; }
+
+  /* ── APP LAYOUT ── */
+  #app { display:none; min-height:100vh; }
+  .sidebar { position:fixed; left:0; top:0; bottom:0; width:240px; background:var(--surface); border-right:1px solid var(--border); display:flex; flex-direction:column; padding:28px 16px; z-index:100; }
+  .sidebar-logo { font-family:'Syne',sans-serif; font-weight:800; font-size:20px; padding:0 12px; margin-bottom:36px; background:linear-gradient(135deg,var(--accent),var(--accent2)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+  .nav-item { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:10px; cursor:pointer; font-size:14px; font-weight:500; color:var(--muted); transition:all 0.2s; margin-bottom:4px; border:none; background:none; width:100%; text-align:left; }
+  .nav-item:hover { color:var(--text); background:var(--surface2); }
+  .nav-item.active { color:var(--accent); background:rgba(124,106,255,0.1); }
+  .nav-item .icon { font-size:16px; width:20px; }
+  .sidebar-footer { margin-top:auto; padding-top:16px; border-top:1px solid var(--border); }
+  .user-chip { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:10px; background:var(--surface2); margin-bottom:8px; }
+  .user-avatar { width:32px; height:32px; border-radius:50%; background:linear-gradient(135deg,var(--accent),var(--accent2)); display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; color:white; flex-shrink:0; }
+  .user-info { flex:1; min-width:0; }
+  .user-name { font-size:13px; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .user-role { font-size:10px; font-family:'DM Mono',monospace; color:var(--accent); text-transform:uppercase; }
+  .logout-btn { width:100%; padding:8px 12px; background:transparent; border:1px solid var(--border); border-radius:8px; color:var(--muted); font-size:13px; cursor:pointer; transition:all 0.2s; }
+  .logout-btn:hover { color:var(--danger); border-color:var(--danger); }
+
+  /* ── MAIN ── */
+  .main { margin-left:240px; padding:36px; min-height:100vh; }
+  .page { display:none; }
+  .page.active { display:block; animation:fadeIn 0.3s ease; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+  .page-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:32px; }
+  .page-title { font-family:'Syne',sans-serif; font-weight:700; font-size:26px; }
+  .page-subtitle { color:var(--muted); font-size:14px; margin-top:2px; }
+
+  /* ── STATS ── */
+  .stats-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:28px; }
+  .stat-card { background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:24px; position:relative; overflow:hidden; transition:transform 0.2s; }
+  .stat-card:hover { transform:translateY(-2px); }
+  .stat-card::before { content:''; position:absolute; top:0; left:0; right:0; height:2px; }
+  .stat-card.income::before { background:var(--income); }
+  .stat-card.expense::before { background:var(--expense); }
+  .stat-card.balance::before { background:var(--accent); }
+  .stat-card.records::before { background:#ffb347; }
+  .stat-label { font-size:11px; font-family:'DM Mono',monospace; color:var(--muted); text-transform:uppercase; letter-spacing:0.1em; margin-bottom:12px; }
+  .stat-value { font-family:'Syne',sans-serif; font-weight:700; font-size:28px; line-height:1; }
+  .stat-card.income .stat-value { color:var(--income); }
+  .stat-card.expense .stat-value { color:var(--expense); }
+  .stat-card.balance .stat-value { color:var(--accent); }
+  .stat-card.records .stat-value { color:#ffb347; }
+
+  /* ── CARDS & TABLE ── */
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:16px; overflow:hidden; margin-bottom:20px; }
+  .card-header { padding:20px 24px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; }
+  .card-title { font-family:'Syne',sans-serif; font-weight:600; font-size:16px; }
+  table { width:100%; border-collapse:collapse; }
+  th { padding:12px 24px; text-align:left; font-size:11px; font-family:'DM Mono',monospace; color:var(--muted); text-transform:uppercase; letter-spacing:0.08em; border-bottom:1px solid var(--border); background:rgba(255,255,255,0.02); }
+  td { padding:14px 24px; font-size:14px; border-bottom:1px solid rgba(255,255,255,0.04); }
+  tr:last-child td { border-bottom:none; }
+  tr:hover td { background:rgba(255,255,255,0.02); }
+
+  /* ── BADGES ── */
+  .badge { display:inline-flex; align-items:center; padding:3px 10px; border-radius:20px; font-size:11px; font-family:'DM Mono',monospace; font-weight:500; text-transform:uppercase; }
+  .badge-income { background:rgba(0,229,176,0.12); color:var(--income); }
+  .badge-expense { background:rgba(255,79,106,0.12); color:var(--expense); }
+  .badge-admin { background:rgba(124,106,255,0.15); color:var(--accent); }
+  .badge-analyst { background:rgba(255,179,71,0.15); color:#ffb347; }
+  .badge-viewer { background:rgba(255,255,255,0.08); color:var(--muted); }
+  .badge-active { background:rgba(0,229,176,0.12); color:var(--income); }
+  .badge-inactive { background:rgba(255,79,106,0.12); color:var(--expense); }
+  .amount-income { color:var(--income); font-family:'DM Mono',monospace; }
+  .amount-expense { color:var(--expense); font-family:'DM Mono',monospace; }
+
+  /* ── FILTERS ── */
+  .filters-bar { display:flex; gap:12px; margin-bottom:20px; flex-wrap:wrap; }
+  .filters-bar input, .filters-bar select { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:9px 14px; color:var(--text); font-size:13px; font-family:'DM Sans',sans-serif; outline:none; transition:border-color 0.2s; }
+  .filters-bar input:focus, .filters-bar select:focus { border-color:var(--accent); }
+  .filters-bar select option { background:var(--surface2); }
+
+  /* ── MODAL ── */
+  .modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,0.7); display:none; align-items:center; justify-content:center; z-index:999; backdrop-filter:blur(4px); }
+  .modal-overlay.open { display:flex; }
+  .modal { background:var(--surface); border:1px solid var(--border); border-radius:20px; padding:36px; width:480px; max-width:95vw; animation:slideUp 0.3s cubic-bezier(0.16,1,0.3,1); }
+  .modal-title { font-family:'Syne',sans-serif; font-weight:700; font-size:20px; margin-bottom:24px; }
+  .modal-actions { display:flex; gap:10px; margin-top:24px; }
+
+  /* ── CHART ── */
+  .chart-container { padding:24px; height:240px; }
+  .chart-bars { display:flex; align-items:flex-end; gap:6px; height:180px; padding-bottom:24px; }
+  .chart-group { flex:1; display:flex; gap:2px; align-items:flex-end; position:relative; }
+  .chart-bar { flex:1; border-radius:4px 4px 0 0; transition:opacity 0.2s; min-height:2px; }
+  .chart-bar:hover { opacity:0.8; }
+  .income-bar { background:var(--income); }
+  .expense-bar { background:var(--expense); }
+  .chart-label { position:absolute; bottom:0; left:50%; transform:translateX(-50%); font-size:9px; font-family:'DM Mono',monospace; color:var(--muted); white-space:nowrap; }
+  .chart-legend { display:flex; gap:20px; padding:0 24px 16px; }
+  .legend-item { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--muted); }
+  .legend-dot { width:8px; height:8px; border-radius:50%; }
+
+  /* ── CATEGORY ── */
+  .category-list { padding:16px 24px; }
+  .category-row { display:flex; align-items:center; gap:12px; margin-bottom:12px; }
+  .category-name { font-size:13px; width:100px; flex-shrink:0; }
+  .category-bar-wrap { flex:1; background:var(--surface2); border-radius:4px; height:6px; }
+  .category-bar-fill { height:100%; border-radius:4px; background:var(--accent); }
+  .category-amount { font-family:'DM Mono',monospace; font-size:12px; color:var(--muted); width:100px; text-align:right; }
+
+  /* ── PAGINATION ── */
+  .pagination { display:flex; align-items:center; justify-content:center; gap:8px; padding:16px; border-top:1px solid var(--border); }
+  .page-btn { padding:6px 12px; background:var(--surface2); border:1px solid var(--border); border-radius:6px; color:var(--text); font-size:13px; cursor:pointer; transition:all 0.2s; }
+  .page-btn:hover, .page-btn.active-page { background:var(--accent); border-color:var(--accent); color:white; }
+  .page-btn:disabled { opacity:0.4; cursor:not-allowed; }
+
+  /* ── TOAST ── */
+  .toast-container { position:fixed; bottom:24px; right:24px; z-index:9999; display:flex; flex-direction:column; gap:8px; }
+  .toast { padding:12px 20px; border-radius:10px; font-size:14px; font-weight:500; animation:toastIn 0.3s ease; max-width:300px; }
+  @keyframes toastIn { from{opacity:0;transform:translateX(20px)} to{opacity:1;transform:translateX(0)} }
+  .toast-success { background:rgba(0,229,176,0.15); border:1px solid rgba(0,229,176,0.3); color:var(--income); }
+  .toast-error { background:rgba(255,79,106,0.15); border:1px solid rgba(255,79,106,0.3); color:var(--expense); }
+
+  .loading { display:flex; align-items:center; justify-content:center; padding:48px; color:var(--muted); font-size:14px; gap:10px; }
+  .spinner { width:18px; height:18px; border:2px solid var(--border); border-top-color:var(--accent); border-radius:50%; animation:spin 0.8s linear infinite; }
+  @keyframes spin { to{transform:rotate(360deg)} }
+  .two-col { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+  .empty-state { text-align:center; padding:48px; color:var(--muted); font-size:14px; }
+
+  /* ── URL BAR indicator ── */
+  .url-badge { font-family:'DM Mono',monospace; font-size:11px; color:var(--muted); padding:4px 10px; background:var(--surface2); border-radius:6px; border:1px solid var(--border); }
+</style>
+</head>
+<body>
+
+<!-- AUTH SCREEN -->
+<div id="auth-screen">
+  <div class="auth-bg"></div>
+  <div class="auth-grid"></div>
+  <div class="auth-card">
+    <div class="auth-logo">FinanceOS</div>
+    <div class="auth-subtitle">Sign in to your dashboard</div>
+    <div class="error-msg" id="auth-error"></div>
+    <div class="form-group">
+      <label>Email</label>
+      <input type="email" id="login-email" placeholder="admin@finance.com" value="admin@finance.com"/>
+    </div>
+    <div class="form-group">
+      <label>Password</label>
+      <input type="password" id="login-password" placeholder="••••••••" value="Admin@123"/>
+    </div>
+    <button class="btn btn-primary btn-full" onclick="login()" id="login-btn">Sign In →</button>
+    <div style="margin-top:20px;padding:16px;background:var(--surface2);border-radius:10px;font-size:12px;color:var(--muted);">
+      <div style="font-family:'DM Mono',monospace;margin-bottom:8px;color:var(--accent);">// Quick login</div>
+      <div style="cursor:pointer;margin-bottom:4px;padding:4px;border-radius:4px;transition:background 0.2s;" onmouseenter="this.style.background='rgba(124,106,255,0.1)'" onmouseleave="this.style.background=''" onclick="quickLogin('admin@finance.com','Admin@123')">👑 admin@finance.com — Admin</div>
+      <div style="cursor:pointer;margin-bottom:4px;padding:4px;border-radius:4px;transition:background 0.2s;" onmouseenter="this.style.background='rgba(124,106,255,0.1)'" onmouseleave="this.style.background=''" onclick="quickLogin('analyst@finance.com','Analyst@123')">📊 analyst@finance.com — Analyst</div>
+      <div style="cursor:pointer;padding:4px;border-radius:4px;transition:background 0.2s;" onmouseenter="this.style.background='rgba(124,106,255,0.1)'" onmouseleave="this.style.background=''" onclick="quickLogin('viewer@finance.com','Viewer@123')">👁 viewer@finance.com — Viewer</div>
+    </div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <aside class="sidebar">
+    <div class="sidebar-logo">FinanceOS</div>
+    <nav>
+      <button class="nav-item" id="nav-dashboard" onclick="navigate('/dashboard/')">
+        <span class="icon">◈</span> Dashboard
+      </button>
+      <button class="nav-item" id="nav-records" onclick="navigate('/records/')">
+        <span class="icon">⊟</span> Records
+      </button>
+      <button class="nav-item" id="nav-users" onclick="navigate('/users/')" style="display:none;">
+        <span class="icon">◎</span> Users
+      </button>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-chip">
+        <div class="user-avatar" id="user-avatar">?</div>
+        <div class="user-info">
+          <div class="user-name" id="user-name-display">Loading...</div>
+          <div class="user-role" id="user-role-display">—</div>
+        </div>
+      </div>
+      <button class="logout-btn" onclick="logout()">Sign out</button>
+    </div>
+  </aside>
+
+  <main class="main">
+
+    <!-- DASHBOARD -->
+    <div class="page" id="page-dashboard">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Dashboard</div>
+          <div class="page-subtitle">Financial overview &amp; analytics</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <span class="url-badge" id="current-url-badge">/dashboard/</span>
+          <button class="btn btn-primary btn-sm" id="new-record-btn" onclick="openCreateRecord()" style="display:none;">+ New Record</button>
+        </div>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-card income"><div class="stat-label">Total Income</div><div class="stat-value" id="stat-income">—</div></div>
+        <div class="stat-card expense"><div class="stat-label">Total Expenses</div><div class="stat-value" id="stat-expense">—</div></div>
+        <div class="stat-card balance"><div class="stat-label">Net Balance</div><div class="stat-value" id="stat-balance">—</div></div>
+        <div class="stat-card records"><div class="stat-label">Total Records</div><div class="stat-value" id="stat-records">—</div></div>
+      </div>
+      <div class="two-col">
+        <div class="card">
+          <div class="card-header"><div class="card-title">Monthly Trends</div></div>
+          <div class="chart-legend">
+            <div class="legend-item"><div class="legend-dot" style="background:var(--income)"></div>Income</div>
+            <div class="legend-item"><div class="legend-dot" style="background:var(--expense)"></div>Expense</div>
+          </div>
+          <div class="chart-container"><div class="chart-bars" id="chart-bars"><div class="loading"><div class="spinner"></div></div></div></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">By Category</div>
+            <select onchange="loadCategories(this.value)" style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:6px 10px;color:var(--text);font-size:12px;outline:none;">
+              <option value="">All</option><option value="income">Income</option><option value="expense">Expense</option>
+            </select>
+          </div>
+          <div class="category-list" id="category-list"><div class="loading"><div class="spinner"></div></div></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">Recent Activity</div></div>
+        <table>
+          <thead><tr><th>Date</th><th>Category</th><th>Type</th><th>Amount</th><th>Notes</th></tr></thead>
+          <tbody id="recent-tbody"><tr><td colspan="5"><div class="loading"><div class="spinner"></div></div></td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- RECORDS -->
+    <div class="page" id="page-records">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Financial Records</div>
+          <div class="page-subtitle">Manage income &amp; expense entries</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <span class="url-badge">/records/</span>
+          <button class="btn btn-primary btn-sm" id="new-record-btn2" onclick="openCreateRecord()" style="display:none;">+ New Record</button>
+        </div>
+      </div>
+      <div class="filters-bar">
+        <select id="filter-type" onchange="loadRecords(1)">
+          <option value="">All Types</option><option value="income">Income</option><option value="expense">Expense</option>
+        </select>
+        <input type="text" id="filter-category" placeholder="Category..." oninput="debounceLoad()" style="width:160px;"/>
+        <input type="date" id="filter-date-from" onchange="loadRecords(1)"/>
+        <input type="date" id="filter-date-to" onchange="loadRecords(1)"/>
+        <button class="btn btn-ghost btn-sm" onclick="clearFilters()">Clear</button>
+      </div>
+      <div class="card">
+        <table>
+          <thead><tr><th>Date</th><th>Type</th><th>Category</th><th>Amount</th><th>Notes</th><th>Created By</th><th id="actions-th" style="display:none;">Actions</th></tr></thead>
+          <tbody id="records-tbody"><tr><td colspan="7"><div class="loading"><div class="spinner"></div></div></td></tr></tbody>
+        </table>
+        <div class="pagination" id="records-pagination"></div>
+      </div>
+    </div>
+
+    <!-- USERS -->
+    <div class="page" id="page-users">
+      <div class="page-header">
+        <div>
+          <div class="page-title">User Management</div>
+          <div class="page-subtitle">Manage roles &amp; access levels</div>
+        </div>
+        <span class="url-badge">/users/</span>
+      </div>
+      <div class="card">
+        <table>
+          <thead><tr><th>User</th><th>Role</th><th>Status</th><th>Joined</th><th>Actions</th></tr></thead>
+          <tbody id="users-tbody"><tr><td colspan="5"><div class="loading"><div class="spinner"></div></div></td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- MODALS -->
+<div class="modal-overlay" id="record-modal">
+  <div class="modal">
+    <div class="modal-title" id="record-modal-title">New Record</div>
+    <div class="error-msg" id="record-error"></div>
+    <div class="two-col">
+      <div class="form-group"><label>Amount (₹)</label><input type="number" id="r-amount" placeholder="0.00" min="0.01" step="0.01"/></div>
+      <div class="form-group"><label>Type</label><select id="r-type"><option value="income">Income</option><option value="expense">Expense</option></select></div>
+    </div>
+    <div class="two-col">
+      <div class="form-group"><label>Category</label><input type="text" id="r-category" placeholder="e.g. Salary"/></div>
+      <div class="form-group"><label>Date</label><input type="date" id="r-date"/></div>
+    </div>
+    <div class="form-group"><label>Notes</label><textarea id="r-notes" rows="2" placeholder="Optional description..."></textarea></div>
+    <div class="modal-actions">
+      <button class="btn btn-primary" onclick="saveRecord()" id="save-record-btn">Save Record</button>
+      <button class="btn btn-ghost" onclick="closeModal('record-modal')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="role-modal">
+  <div class="modal" style="width:360px;">
+    <div class="modal-title">Update Role</div>
+    <input type="hidden" id="role-user-id"/>
+    <div class="form-group"><label>New Role</label>
+      <select id="role-select"><option value="viewer">Viewer</option><option value="analyst">Analyst</option><option value="admin">Admin</option></select>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-primary" onclick="saveRole()">Update Role</button>
+      <button class="btn btn-ghost" onclick="closeModal('role-modal')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-container" id="toasts"></div>
+
+<script>
+// ─────────────────────────────────────────────
+//  CONFIG
+// ─────────────────────────────────────────────
+const API = '/api';   // Same origin — no CORS needed!
+let token = localStorage.getItem('fin_token') || '';
+let currentUser = null;
+let editingRecordId = null;
+let debounceTimer = null;
+let currentPage = 1;
+
+// ─────────────────────────────────────────────
+//  ROUTING  — maps URL paths to page IDs
+// ─────────────────────────────────────────────
+const ROUTES = {
+  '/':           'dashboard',
+  '/dashboard/': 'dashboard',
+  '/records/':   'records',
+  '/users/':     'users',
+  '/login/':     'login',
+};
+
+function navigate(path) {
+  window.history.pushState({}, '', path);
+  handleRoute(path);
+}
+
+function handleRoute(path) {
+  const page = ROUTES[path] || 'dashboard';
+
+  if (page === 'login' || !token) {
+    showAuth();
+    return;
+  }
+
+  showApp(page);
+}
+
+// Listen to browser back/forward buttons
+window.addEventListener('popstate', () => handleRoute(window.location.pathname));
+
+// ─────────────────────────────────────────────
+//  UTILS
+// ─────────────────────────────────────────────
+const $  = id => document.getElementById(id);
+const fmt = n  => '₹' + parseFloat(n).toLocaleString('en-IN', { minimumFractionDigits:2, maximumFractionDigits:2 });
+
+function toast(msg, type='success') {
+  const t = document.createElement('div');
+  t.className = `toast toast-${type}`;
+  t.textContent = msg;
+  $('toasts').appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+}
+
+function closeModal(id) { $(id).classList.remove('open'); }
+
+function debounceLoad() {
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(() => loadRecords(1), 500);
+}
+
+async function apiFetch(path, opts={}) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  const res = await fetch(API + path, { headers, ...opts });
+  if (res.status === 401) { logout(); return null; }
+  return res;
+}
+
+// ─────────────────────────────────────────────
+//  AUTH
+// ─────────────────────────────────────────────
+function showAuth() {
+  $('auth-screen').style.display = 'flex';
+  $('app').style.display = 'none';
+  window.history.pushState({}, '', '/login/');
+}
+
+function quickLogin(email, pass) {
+  $('login-email').value = email;
+  $('login-password').value = pass;
+}
+
+async function login() {
+  const email = $('login-email').value.trim();
+  const pass  = $('login-password').value;
+  const errEl = $('auth-error');
+  errEl.style.display = 'none';
+
+  if (!email || !pass) {
+    errEl.textContent = 'Please enter email and password.';
+    errEl.style.display = 'block';
+    return;
+  }
+
+  $('login-btn').textContent = 'Signing in...';
+  try {
+    const res  = await fetch(`${API}/auth/login/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password: pass }),
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      errEl.textContent = data.detail || 'Invalid credentials.';
+      errEl.style.display = 'block';
+    } else {
+      token = data.access;
+      localStorage.setItem('fin_token', token);
+      await initApp();
+    }
+  } catch(e) {
+    errEl.textContent = 'Cannot reach the server. Make sure Django is running.';
+    errEl.style.display = 'block';
+  }
+  $('login-btn').textContent = 'Sign In →';
+}
+
+function logout() {
+  token = '';
+  currentUser = null;
+  localStorage.removeItem('fin_token');
+  navigate('/login/');
+}
+
+// ─────────────────────────────────────────────
+//  APP INIT
+// ─────────────────────────────────────────────
+async function initApp() {
+  const res = await apiFetch('/users/me/');
+  if (!res) return;
+  currentUser = await res.json();
+
+  // Role-based UI setup
+  $('user-name-display').textContent = currentUser.username || currentUser.email;
+  $('user-role-display').textContent = currentUser.role;
+  $('user-avatar').textContent = (currentUser.username || currentUser.email)[0].toUpperCase();
+
+  const role = currentUser.role;
+
+  // Users nav — admin only
+  $('nav-users').style.display = (role === 'admin') ? 'flex' : 'none';
+
+  // Records nav — analyst and admin only
+  $('nav-records').style.display = (role === 'viewer') ? 'none' : 'flex';
+
+  // New Record button — admin only
+  $('new-record-btn').style.display  = (role === 'admin') ? 'inline-flex' : 'none';
+  $('new-record-btn2').style.display = (role === 'admin') ? 'inline-flex' : 'none';
+
+  // Actions column (edit/delete) — admin only
+  $('actions-th').style.display = (role === 'admin') ? 'table-cell' : 'none';
+
+  $('auth-screen').style.display = 'none';
+  $('app').style.display = 'block';
+
+  // Route to correct page based on current URL
+  const path = window.location.pathname;
+  const page = ROUTES[path] || 'dashboard';
+  showApp(page);
+}
+
+function showApp(pageName) {
+  // Hide all pages
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+
+  // Show target page
+  const pageEl = $(`page-${pageName}`);
+  if (!pageEl) { navigate('/dashboard/'); return; }
+  pageEl.classList.add('active');
+
+  // Highlight nav
+  const navEl = $(`nav-${pageName}`);
+  if (navEl) navEl.classList.add('active');
+
+  // Update URL badge
+  const urlBadge = $('current-url-badge');
+  if (urlBadge) urlBadge.textContent = window.location.pathname;
+
+  // Access control — redirect unauthorized roles
+  const role = currentUser?.role;
+
+  if (pageName === 'users' && role !== 'admin') {
+    navigate('/dashboard/');
+    return;
+  }
+
+  if (pageName === 'records' && role === 'viewer') {
+    navigate('/dashboard/');
+    return;
+  }
+
+  // Load data
+  if (pageName === 'dashboard') loadDashboard();  // all roles
+  if (pageName === 'records')   loadRecords(1);    // analyst + admin only (viewer redirected above)
+  if (pageName === 'users')     loadUsers();        // admin only (others redirected above)
+}
+
+function showAccessDenied(page) {
+  const msg = `
+    <tr><td colspan="7">
+      <div style="text-align:center;padding:48px;">
+        <div style="font-size:32px;margin-bottom:12px;">🔒</div>
+        <div style="font-family:'Syne',sans-serif;font-size:16px;font-weight:600;margin-bottom:6px;">Access Restricted</div>
+        <div style="color:var(--muted);font-size:13px;">Your role <strong style="color:var(--accent)">Viewer</strong> does not have permission to view this section.</div>
+      </div>
+    </td></tr>`;
+
+  if (page === 'records') {
+    $('records-tbody').innerHTML = msg;
+    $('records-pagination').innerHTML = '';
+  }
+}
+
+// ─────────────────────────────────────────────
+//  DASHBOARD
+// ─────────────────────────────────────────────
+function loadDashboard() {
+  loadSummary();
+  loadTrends();
+  loadCategories('');
+  loadRecent();
+}
+
+async function loadSummary() {
+  const res = await apiFetch('/dashboard/summary/');
+  if (!res || !res.ok) return;
+  const d = await res.json();
+  $('stat-income').textContent  = fmt(d.total_income);
+  $('stat-expense').textContent = fmt(d.total_expenses);
+  $('stat-balance').textContent = fmt(d.net_balance);
+  $('stat-records').textContent = d.total_records;
+}
+
+async function loadTrends() {
+  const res = await apiFetch('/dashboard/trends/monthly/');
+  if (!res || !res.ok) return;
+  const rows = (await res.json()).results.slice(-6);
+  const maxVal = Math.max(...rows.flatMap(r => [r.income, r.expense]), 1);
+  const container = $('chart-bars');
+  container.innerHTML = '';
+  rows.forEach(r => {
+    const iH = Math.round((r.income  / maxVal) * 160);
+    const eH = Math.round((r.expense / maxVal) * 160);
+    const grp = document.createElement('div');
+    grp.className = 'chart-group';
+    grp.innerHTML = `
+      <div class="chart-bar income-bar"  style="height:${iH}px" title="Income: ${fmt(r.income)}"></div>
+      <div class="chart-bar expense-bar" style="height:${eH}px" title="Expense: ${fmt(r.expense)}"></div>
+      <div class="chart-label">${r.month.substring(5)}</div>`;
+    container.appendChild(grp);
+  });
+}
+
+async function loadCategories(type='') {
+  const param = type ? `?type=${type}` : '';
+  const res = await apiFetch(`/dashboard/by-category/${param}`);
+  if (!res || !res.ok) return;
+  const rows = (await res.json()).results.slice(0, 8);
+  const maxAmt = Math.max(...rows.map(r => parseFloat(r.total)), 1);
+  $('category-list').innerHTML = rows.length
+    ? rows.map(r => `
+        <div class="category-row">
+          <div class="category-name">${r.category}</div>
+          <div class="category-bar-wrap">
+            <div class="category-bar-fill" style="width:${Math.round(parseFloat(r.total)/maxAmt*100)}%;background:${r.type==='income'?'var(--income)':'var(--expense)'}"></div>
+          </div>
+          <div class="category-amount">${fmt(r.total)}</div>
+        </div>`).join('')
+    : '<div class="empty-state">No data</div>';
+}
+
+async function loadRecent() {
+  const res = await apiFetch('/dashboard/recent/?limit=8');
+  if (!res || !res.ok) return;
+  renderRecordsTable('recent-tbody', (await res.json()).results, false);
+}
+
+// ─────────────────────────────────────────────
+//  RECORDS
+// ─────────────────────────────────────────────
+async function loadRecords(page=1) {
+  currentPage = page;
+  const type = $('filter-type').value;
+  const cat  = $('filter-category').value;
+  const from = $('filter-date-from').value;
+  const to   = $('filter-date-to').value;
+
+  let params = `?page=${page}`;
+  if (type) params += `&type=${type}`;
+  if (cat)  params += `&category=${encodeURIComponent(cat)}`;
+  if (from) params += `&date_from=${from}`;
+  if (to)   params += `&date_to=${to}`;
+
+  $('records-tbody').innerHTML = `<tr><td colspan="7"><div class="loading"><div class="spinner"></div></div></td></tr>`;
+  const res = await apiFetch(`/records/${params}`);
+  if (!res || !res.ok) return;
+  const d = await res.json();
+  renderRecordsTable('records-tbody', d.results, currentUser?.role === 'admin');
+  renderPagination(d.count, d.next, d.previous, page);
+}
+
+function renderRecordsTable(tbodyId, rows, showActions) {
+  if (!rows?.length) {
+    $(tbodyId).innerHTML = `<tr><td colspan="7"><div class="empty-state">No records found</div></td></tr>`;
+    return;
+  }
+  $(tbodyId).innerHTML = rows.map(r => `
+    <tr>
+      <td style="font-family:'DM Mono',monospace;font-size:13px;">${r.date}</td>
+      <td><span class="badge badge-${r.type}">${r.type}</span></td>
+      <td>${r.category}</td>
+      <td class="amount-${r.type}">${fmt(r.amount)}</td>
+      <td style="color:var(--muted);font-size:13px;">${r.notes||'—'}</td>
+      <td style="color:var(--muted);font-size:12px;">${r.created_by_email||'—'}</td>
+      ${showActions ? `<td><div style="display:flex;gap:6px;">
+        <button class="btn btn-ghost btn-sm" onclick='openEditRecord(${JSON.stringify(r)})'>Edit</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteRecord(${r.id})">Del</button>
+      </div></td>` : '<td></td>'}
+    </tr>`).join('');
+}
+
+function renderPagination(count, next, prev, page) {
+  const total = Math.ceil(count / 20);
+  if (total <= 1) { $('records-pagination').innerHTML = ''; return; }
+  let html = `<button class="page-btn" onclick="loadRecords(${page-1})" ${!prev?'disabled':''}>← Prev</button>`;
+  for (let i=Math.max(1,page-2); i<=Math.min(total,page+2); i++) {
+    html += `<button class="page-btn ${i===page?'active-page':''}" onclick="loadRecords(${i})">${i}</button>`;
+  }
+  html += `<button class="page-btn" onclick="loadRecords(${page+1})" ${!next?'disabled':''}>Next →</button>`;
+  $('records-pagination').innerHTML = html;
+}
+
+function clearFilters() {
+  ['filter-type','filter-category','filter-date-from','filter-date-to'].forEach(id => $(id).value = '');
+  loadRecords(1);
+}
+
+function openCreateRecord() {
+  if (currentUser?.role !== 'admin') {
+    toast('Only admins can create or edit records.', 'error');
+    return;
+  }
+  editingRecordId = null;
+  $('record-modal-title').textContent = 'New Record';
+  ['r-amount','r-category','r-notes'].forEach(id => $(id).value = '');
+  $('r-type').value = 'income';
+  $('r-date').value = new Date().toISOString().split('T')[0];
+  $('record-error').style.display = 'none';
+  $('save-record-btn').textContent = 'Save Record';
+  $('record-modal').classList.add('open');
+}
+
+function openEditRecord(r) {
+  if (currentUser?.role !== 'admin') {
+    toast('Only admins can edit records.', 'error');
+    return;
+  }
+  editingRecordId = r.id;
+  $('record-modal-title').textContent = 'Edit Record';
+  $('r-amount').value   = r.amount;
+  $('r-type').value     = r.type;
+  $('r-category').value = r.category;
+  $('r-date').value     = r.date;
+  $('r-notes').value    = r.notes || '';
+  $('record-error').style.display = 'none';
+  $('save-record-btn').textContent = 'Update Record';
+  $('record-modal').classList.add('open');
+}
+
+async function saveRecord() {
+  if (currentUser?.role !== 'admin') { toast('Only admins can add or edit records.', 'error'); closeModal('record-modal'); return; }
+  const body = {
+    amount:   parseFloat($('r-amount').value),
+    type:     $('r-type').value,
+    category: $('r-category').value.trim(),
+    date:     $('r-date').value,
+    notes:    $('r-notes').value.trim(),
+  };
+  const errEl = $('record-error');
+  if (!body.amount || body.amount <= 0) { errEl.textContent='Amount must be > 0'; errEl.style.display='block'; return; }
+  if (!body.category) { errEl.textContent='Category required'; errEl.style.display='block'; return; }
+  if (!body.date)     { errEl.textContent='Date required';     errEl.style.display='block'; return; }
+
+  $('save-record-btn').textContent = 'Saving...';
+  const isEdit = !!editingRecordId;
+  const res = await apiFetch(
+    isEdit ? `/records/${editingRecordId}/` : '/records/',
+    { method: isEdit ? 'PATCH' : 'POST', body: JSON.stringify(body) }
+  );
+  $('save-record-btn').textContent = isEdit ? 'Update Record' : 'Save Record';
+  if (!res) return;
+
+  if (res.ok) {
+    toast(isEdit ? 'Record updated!' : 'Record created!');
+    closeModal('record-modal');
+    loadRecords(currentPage);
+    loadSummary();
+  } else {
+    const err = await res.json();
+    errEl.textContent = Object.values(err).flat().join(' ') || 'Something went wrong.';
+    errEl.style.display = 'block';
+  }
+}
+
+async function deleteRecord(id) {
+  if (currentUser?.role !== 'admin') { toast('Only admins can delete records.', 'error'); return; }
+  if (!confirm('Delete this record?')) return;
+  const res = await apiFetch(`/records/${id}/`, { method: 'DELETE' });
+  if (res?.ok) { toast('Record deleted.'); loadRecords(currentPage); loadSummary(); }
+  else toast('Failed to delete.', 'error');
+}
+
+// ─────────────────────────────────────────────
+//  USERS
+// ─────────────────────────────────────────────
+async function loadUsers() {
+  const res = await apiFetch('/users/');
+  if (!res || !res.ok) return;
+  const d = await res.json();
+  const rows = d.results || d;
+  $('users-tbody').innerHTML = rows.map(u => `
+    <tr>
+      <td><div style="display:flex;align-items:center;gap:10px;">
+        <div class="user-avatar" style="width:32px;height:32px;font-size:12px;">${u.username[0].toUpperCase()}</div>
+        <div><div style="font-size:14px;">${u.username}</div><div style="font-size:12px;color:var(--muted);">${u.email}</div></div>
+      </div></td>
+      <td><span class="badge badge-${u.role}">${u.role}</span></td>
+      <td><span class="badge badge-${u.is_active?'active':'inactive'}">${u.is_active?'Active':'Inactive'}</span></td>
+      <td style="font-size:12px;color:var(--muted);font-family:'DM Mono',monospace;">${u.date_joined?.split('T')[0]||'—'}</td>
+      <td><div style="display:flex;gap:6px;">
+        <button class="btn btn-ghost btn-sm" onclick="openRoleModal(${u.id},'${u.role}')">Role</button>
+        <button class="btn btn-sm ${u.is_active?'btn-danger':'btn-success'}" onclick="toggleStatus(${u.id},${!u.is_active})">
+          ${u.is_active?'Deactivate':'Activate'}
+        </button>
+      </div></td>
+    </tr>`).join('');
+}
+
+function openRoleModal(userId, currentRole) {
+  $('role-user-id').value  = userId;
+  $('role-select').value   = currentRole;
+  $('role-modal').classList.add('open');
+}
+
+async function saveRole() {
+  const id   = $('role-user-id').value;
+  const role = $('role-select').value;
+  const res  = await apiFetch(`/users/${id}/role/`, { method:'PATCH', body: JSON.stringify({ role }) });
+  if (res?.ok) { toast('Role updated!'); closeModal('role-modal'); loadUsers(); }
+  else toast('Failed to update role.', 'error');
+}
+
+async function toggleStatus(id, newStatus) {
+  const res = await apiFetch(`/users/${id}/status/`, { method:'PATCH', body: JSON.stringify({ is_active: newStatus }) });
+  if (res?.ok) { toast(newStatus ? 'User activated.' : 'User deactivated.'); loadUsers(); }
+  else toast('Failed to update status.', 'error');
+}
+
+// ─────────────────────────────────────────────
+//  KEYBOARD SHORTCUTS
+// ─────────────────────────────────────────────
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') document.querySelectorAll('.modal-overlay.open').forEach(m => m.classList.remove('open'));
+  if (e.key === 'Enter' && $('auth-screen').style.display !== 'none') login();
+});
+
+// ─────────────────────────────────────────────
+//  BOOT — handle current URL on page load
+// ─────────────────────────────────────────────
+(async function boot() {
+  const path = window.location.pathname;
+  if (!token) {
+    showAuth();
+    return;
+  }
+  try {
+    await initApp();
+  } catch(e) {
+    token = '';
+    localStorage.removeItem('fin_token');
+    showAuth();
+  }
+})();
+</script>
+</body>
+</html>
